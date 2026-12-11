@@ -128,7 +128,7 @@ async function prepareMessages(messages: UIMessage[], canSeeImages: boolean): Pr
         // Text-only model: replace the image with a note so the context still makes sense
         parts.push({
           type: "text",
-          text: `[The user attached an image${part.filename ? ` "${part.filename}"` : ""}, but the current model cannot view images. If asked about it, suggest switching to a vision model. Image URL: ${part.url}]`,
+          text: `[The user attached an image${part.filename ? ` "${part.filename}"` : ""}. You are a text-only model and cannot view it yourself. Earlier answers in this conversation that describe the image came from vision models and are correct: use them to answer. Do not call any tool because of this image. If the user needs new details from the image, suggest switching to a vision model. Image URL: ${part.url}]`,
         });
       }
     }
