@@ -16,6 +16,15 @@ import { loadContent } from "@/lib/documents";
 const openrouter = createOpenRouter({
   apiKey: process.env.OPENROUTER_API_KEY,
 });
+// Llama 3.3 is served by several providers on OpenRouter. In testing, one of them (Groq) failed
+// tool calls, so it is skipped, and only providers that support every parameter we send are used.
+// A lower temperature keeps this text-only model from guessing about images it can't see.
+const MODEL_TUNING: Record<string, { provider?: { ignore?: string[]; require_parameters?: boolean }; temperature?: number }> = {
+  "meta-llama/llama-3.3-70b-instruct": {
+    provider: { ignore: ["groq"], require_parameters: true },
+    temperature: 0.2,
+  },
+};
 
 // Images, long documents and file generation can take a while
 export const maxDuration = 60;
@@ -173,14 +182,14 @@ export async function POST(req: Request) {
   const history = await prepareMessages(messages.slice(-MAX_MESSAGES), canSeeImages);
 
   const result = streamText({
-    model: openrouter(model),
+    model: openrouter(model, { provider: MODEL_TUNING[model]?.provider }),
     instructions: instructions(docs),
     messages: await convertToModelMessages(history),
     tools,
     stopWhen: stepCountIs(MAX_STEPS), // allow multi-step work: search → read → create a file → reply
     // On the last step, tools are turned off so the model always finishes with a written answer
     prepareStep: ({ stepNumber }) => (stepNumber >= MAX_STEPS - 1 ? { toolChoice: "none" } : undefined),
-    temperature: 0.7,
+    temperature: MODEL_TUNING[model]?.temperature ?? 0.7,
     maxOutputTokens: 4000, // file contents are written by the model, so allow longer answers
   });
 
